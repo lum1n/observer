@@ -634,6 +634,50 @@ mod tests {
     }
 
     #[test]
+    fn antigravity_is_closed_with_exit_and_resumed_by_conversation() {
+        let mut a = agent(true);
+        a.harness = Harness::Antigravity;
+        let mut t = Takeover::new(a, Some("conv_1".into()), false).unwrap();
+        let TakeoverAction::Run { exec, step } = t.next(TakeoverInput::Tick {
+            now_ms: 0,
+            safe: true,
+        }) else {
+            panic!("close")
+        };
+        assert_eq!(step, TakeoverStep::ClosingTui);
+        assert!(exec.script.contains("/exit"), "{}", exec.script);
+        t.next(ran(100, ""));
+        let TakeoverAction::Launch { request } = t.next(ran(200, "gone\n")) else {
+            panic!("launch: agy needs no preparing step")
+        };
+        assert_eq!(request.harness, Some(Harness::Antigravity));
+        assert_eq!(request.resume.as_deref(), Some("conv_1"));
+        assert!(request.spend_cap.is_none(), "the takeover sets no spend cap");
+        let back = hand_back_exec(Harness::Antigravity, "conv_1", "tmux:%3", "/w", None).unwrap();
+        assert!(
+            back.script.contains("agy --conversation conv_1"),
+            "{}",
+            back.script
+        );
+    }
+
+    #[test]
+    fn launch_action_round_trips_through_json() {
+        let mut t = Takeover::new(agent(false), Some("sid".into()), false).unwrap();
+        t.next(TakeoverInput::Tick {
+            now_ms: 0,
+            safe: true,
+        });
+        t.next(ran(100, ""));
+        let action = t.next(ran(200, "gone\n"));
+        assert!(matches!(action, TakeoverAction::Launch { .. }));
+        let json = serde_json::to_string(&action).unwrap();
+        assert!(json.contains("\"type\":\"launch\""), "{json}");
+        let back: TakeoverAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, action);
+    }
+
+    #[test]
     fn hand_back_types_resume_into_the_pane() {
         let exec = hand_back_exec(Harness::Claude, "sid", "tmux:%3", "/w", None).unwrap();
         assert!(exec.script.contains("send-keys") && exec.script.contains("claude --resume sid"));

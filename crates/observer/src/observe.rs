@@ -866,6 +866,23 @@ mod tests {
     }
 
     #[test]
+    fn antigravity_is_observed_without_a_reader() {
+        let mut a = polled_agent(Harness::Antigravity, Some("/home/v/.gemini/x.jsonl"));
+        a.native_id = Some("conv_1".into());
+        let mut o = Observed::new(a);
+        assert!(!o.is_readable() && o.feed_entry().is_none(), "no agy reader yet");
+        assert!(o.feed(b"{}\n", 1_000).is_empty());
+        assert_eq!(
+            o.native_id(),
+            Some("conv_1"),
+            "the id from argv still allows a takeover"
+        );
+        assert!(o.at_safe_point());
+        let gone = o.tick(2_000, "gone\n", None);
+        assert!(gone.iter().any(|u| matches!(u.event, Event::Exited { .. })));
+    }
+
+    #[test]
     fn replays_history_then_follows_live() {
         let mut o = Observed::new(agent(CLAUDE.len() as u64));
         let ups = o.feed(CLAUDE.as_bytes(), 1);
