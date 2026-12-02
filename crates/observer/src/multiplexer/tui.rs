@@ -42,7 +42,12 @@ pub fn inputs(harness: Harness, cmd: &Command) -> Result<Vec<Input>, DriverError
         }
     };
     match (harness, cmd) {
-        (_, Command::Prompt { text, attachments }) if attachments.is_empty() => Ok(submit(text)),
+        (
+            _,
+            Command::Prompt {
+                text, attachments, ..
+            },
+        ) if attachments.is_empty() => Ok(submit(text)),
         // Images only travel over the headless protocols.
         (h, Command::Prompt { .. }) => Err(unsupported(h, "images from a pane")),
         (_, Command::Invoke { name, args }) => slash(with_arg(name.trim_start_matches('/'), args)),
@@ -216,6 +221,7 @@ mod tests {
         let with_image = Command::Prompt {
             text: "look".into(),
             attachments: vec![acc_core::command::Attachment::from_bytes("image/png", b"PNG")],
+            synthetic: false,
         };
         assert!(matches!(
             inputs(Harness::Pi, &with_image),
