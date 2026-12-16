@@ -91,6 +91,7 @@ impl Dialog {
             item_id: None,
             detail: None,
             native: serde_json::Value::Null,
+            approval: None,
         }
     }
 }
